@@ -145,6 +145,9 @@ function App() {
     toggleShortcut: DEFAULT_SHORTCUT,
     maxHistory: DEFAULT_MAX_HISTORY,
     maxFiles: DEFAULT_MAX_FILES,
+    recordFiles: true,
+    proxyEnabled: false,
+    proxyUrl: '',
     filesDir: '',
   })
   const [isRecording, setIsRecording] = useState(false)
@@ -164,6 +167,8 @@ function App() {
   const [tokenToast, setTokenToast] = useState<{ msg: string; type: string } | null>(null)
   const tokenToastTimerRef = useRef<NodeJS.Timeout | null>(null)
   const [tokenRefreshInterval, setTokenRefreshInterval] = useState(0) // 0 = off
+  const [showProxySettings, setShowProxySettings] = useState(false)
+  const [proxyInput, setProxyInput] = useState('')
 
   // ─── Rapid Consumption Alert State ─────────────────────
   const [alertRules, setAlertRules] = useState<TokenAlertRule[]>([])
@@ -208,6 +213,8 @@ function App() {
   const [renameFolderName, setRenameFolderName] = useState('')
   const newFolderInputRef = useRef<HTMLInputElement | null>(null)
   const renameInputRef = useRef<HTMLInputElement | null>(null)
+  // Inline editing state for favorite text items
+  const [editingItem, setEditingItem] = useState<{ id: string; text: string } | null>(null)
 
   const [translateConfig, setTranslateConfig] = useState({
     apiUrl: '',
@@ -264,7 +271,10 @@ function App() {
   // Load settings
   useEffect(() => {
     if (window.clipboardApi) {
-      window.clipboardApi.getSettings().then(s => setSettings(s))
+      window.clipboardApi.getSettings().then(s => {
+        setSettings(s)
+        setProxyInput(s.proxyUrl || '')
+      })
       window.clipboardApi.getFilesDirectory().then(dir => {
         setSettings(prev => ({ ...prev, filesDir: dir }))
       })
@@ -405,6 +415,7 @@ function App() {
   // Keyboard navigation (only when not in settings/token tab and not recording)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (editingItem) return
       if (isRecording || isSettingsTab || activeTab === 'token' || activeTab === 'typing') return
 
       if (e.key === 'ArrowDown') {
@@ -433,7 +444,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [filteredItems, selectedIndex, isRecording, activeTab])
+  }, [filteredItems, selectedIndex, isRecording, activeTab, editingItem])
 
   // Shortcut recording handler
   useEffect(() => {
@@ -509,6 +520,17 @@ function App() {
     e.stopPropagation()
     window.clipboardApi?.openFileLocation(id)
   }, [])
+
+  const startEditItem = useCallback((id: string, text: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    setEditingItem({ id, text })
+  }, [])
+
+  const saveEditItem = useCallback(async () => {
+    if (!editingItem) return
+    const ok = await window.clipboardApi?.updateItemText(editingItem.id, editingItem.text)
+    if (ok) setEditingItem(null)
+  }, [editingItem])
 
   const handleClearHistory = useCallback(() => {
     if (confirm('确定要清空所有剪贴板历史吗？收藏的内容会保留。')) {
@@ -658,18 +680,29 @@ function App() {
     }
   }, [])
 
+  const handleRecordFilesChange = useCallback(async (enabled: boolean) => {
+    setSettings(prev => ({ ...prev, recordFiles: enabled }))
+    await window.clipboardApi?.setRecordFiles(enabled)
+  }, [])
+
   const resetAllSettings = useCallback(async () => {
     if (window.clipboardApi) {
       await window.clipboardApi.setToggleShortcut(DEFAULT_SHORTCUT)
       await window.clipboardApi.setMaxHistory(DEFAULT_MAX_HISTORY)
       await window.clipboardApi.setMaxFiles(DEFAULT_MAX_FILES)
+      await window.clipboardApi.setRecordFiles(true)
+      await window.clipboardApi.setProxy(false, '')
       await window.clipboardApi.resetFilesDirectory()
       setSettings({
         toggleShortcut: DEFAULT_SHORTCUT,
         maxHistory: DEFAULT_MAX_HISTORY,
         maxFiles: DEFAULT_MAX_FILES,
+        recordFiles: true,
+        proxyEnabled: false,
+        proxyUrl: '',
         filesDir: '',
       })
+      setProxyInput('')
       setSaveStatus('success')
       setTimeout(() => setSaveStatus('idle'), 2000)
     }
@@ -992,6 +1025,49 @@ function App() {
       setAccelBusy(b => ({ ...b, [service]: false }))
     }
   }, [accelStatus, showTokenToast])
+
+  // ─── System Proxy Handlers ─────────────────────────────
+
+  const isHttpProxyUrl = (value: string) => /^https?:\/\//i.test(value)
+
+  const handleToggleProxy = useCallback(async (enabled: boolean) => {
+    if (enabled && !settings.proxyUrl.trim()) {
+      setProxyInput('')
+      setShowProxySettings(true)
+      showTokenToast('请先填写代理地址，例如 http://127.0.0.1:7890', 'error', 4000)
+      return
+    }
+    if (enabled && !isHttpProxyUrl(settings.proxyUrl)) {
+      showTokenToast('系统代理仅支持 HTTP / HTTPS 地址，不支持 SOCKS', 'error', 5000)
+      return
+    }
+    const res = await window.clipboardApi?.setProxy(enabled, settings.proxyUrl)
+    if (res?.success) {
+      setSettings(prev => ({ ...prev, proxyEnabled: enabled }))
+      showTokenToast(res.message || (enabled ? '系统代理已开启' : '系统代理已关闭'), 'success', 5000)
+    } else {
+      showTokenToast(res?.message || '代理设置失败', 'error', 6000)
+    }
+  }, [settings.proxyUrl, showTokenToast])
+
+  const handleSaveProxy = useCallback(async () => {
+    const raw = proxyInput.trim()
+    const normalized = raw && !/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? `http://${raw}` : raw
+    if (normalized && !isHttpProxyUrl(normalized)) {
+      showTokenToast('系统代理仅支持 HTTP / HTTPS 地址，例如 http://127.0.0.1:7890', 'error', 5000)
+      return
+    }
+    const nextEnabled = normalized ? settings.proxyEnabled : false
+    const res = await window.clipboardApi?.setProxy(nextEnabled, normalized)
+    if (res?.success) {
+      setSettings(prev => ({ ...prev, proxyUrl: normalized, proxyEnabled: nextEnabled }))
+      setProxyInput(normalized)
+      setShowProxySettings(false)
+      showTokenToast(res.message || (normalized ? '代理地址已保存，点击开关即可一键启动' : '已清空代理地址'))
+    } else {
+      showTokenToast(res?.message || '保存失败', 'error', 6000)
+    }
+  }, [proxyInput, settings.proxyEnabled, showTokenToast])
 
   // ─── Translator Handlers ───────────────────────────────
 
@@ -1526,6 +1602,22 @@ function App() {
             <div className="setting-desc">调整文件剪贴板最多保存的文件数量和存储位置</div>
 
             <div className="setting-row">
+              <div className="setting-label">记录文件复制</div>
+              <div className="setting-control">
+                <button
+                  className={`typing-toggle ${settings.recordFiles ? 'on' : ''}`}
+                  onClick={() => handleRecordFilesChange(!settings.recordFiles)}
+                  title="关闭后不再把新复制的文件加入历史；已有记录不受影响"
+                >
+                  <span className="typing-toggle-knob" />
+                </button>
+                <span className={`typing-toggle-state ${settings.recordFiles ? 'on' : ''}`}>
+                  {settings.recordFiles ? '已开启' : '已关闭'}
+                </span>
+              </div>
+            </div>
+
+            <div className="setting-row">
               <div className="setting-label">最大文件数</div>
               <div className="setting-control">
                 <input
@@ -1590,6 +1682,7 @@ function App() {
                 <li>文件会保存在本地存储目录中</li>
                 <li>收藏的文件不会被自动清理</li>
                 <li>当前已保存 {fileCount} 个文件</li>
+                <li>关闭「记录文件复制」后，新复制的文件不会进入历史</li>
                 <li>更改存储位置会自动迁移已有文件</li>
               </ul>
             </div>
@@ -2237,6 +2330,66 @@ function App() {
             )}
           </div>
 
+          {/* Network Proxy */}
+          <div className="token-list-section">
+            <div className="token-section-header">
+              <h3>网络代理</h3>
+            </div>
+            <div className="accel-card">
+              <div className="accel-row">
+                <div className="accel-info">
+                  <span className="accel-icon">🌐</span>
+                  <div className="accel-text">
+                    <div className="accel-name">使用代理服务器</div>
+                    <div className="accel-desc">
+                      {settings.proxyEnabled
+                        ? `系统全局已开启${settings.proxyUrl ? ` · ${settings.proxyUrl}` : ''}`
+                        : `关闭${settings.proxyUrl ? ` · ${settings.proxyUrl}` : ''}`}
+                    </div>
+                  </div>
+                </div>
+                <div className="accel-right">
+                  <button
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setProxyInput(settings.proxyUrl || '')
+                      setShowProxySettings(v => !v)
+                    }}
+                  >
+                    {showProxySettings ? '收起' : '设置'}
+                  </button>
+                  <button
+                    className={`typing-toggle ${settings.proxyEnabled ? 'on' : ''}`}
+                    onClick={() => handleToggleProxy(!settings.proxyEnabled)}
+                    title={settings.proxyEnabled ? '关闭代理' : '一键开启代理'}
+                  >
+                    <span className="typing-toggle-knob" />
+                  </button>
+                </div>
+              </div>
+              {showProxySettings && (
+                <div className="proxy-edit">
+                  <input
+                    className="input"
+                    type="text"
+                    placeholder="http://127.0.0.1:7890（仅支持 HTTP / HTTPS）"
+                    value={proxyInput}
+                    onChange={e => setProxyInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Enter') handleSaveProxy() }}
+                  />
+                  <div className="proxy-edit-actions">
+                    <button className="btn btn-primary" onClick={handleSaveProxy}>保存</button>
+                    <button className="btn btn-ghost" onClick={() => setShowProxySettings(false)}>取消</button>
+                  </div>
+                </div>
+              )}
+              <div className="accel-note">
+                将写入 Windows 系统代理（Internet 选项），对浏览器及所有支持系统代理的应用生效，Token 余额查询同样走代理。
+                首次开启会备份原设置，关闭或退出应用时自动恢复。请确保代理软件已启动，否则整机将无法联网。
+              </div>
+            </div>
+          </div>
+
           {/* Website Accelerator */}
           <div className="token-list-section">
             <div className="token-section-header">
@@ -2727,13 +2880,47 @@ function App() {
                   </>
                 ) : (
                   <>
-                    <div className="item-preview">{item.preview}</div>
+                    {editingItem?.id === item.id ? (
+                      <div className="item-edit" onClick={e => e.stopPropagation()}>
+                        <textarea
+                          className="item-edit-textarea"
+                          value={editingItem.text}
+                          autoFocus
+                          onChange={e => setEditingItem({ id: item.id, text: e.target.value })}
+                          onKeyDown={e => {
+                            if (e.key === 'Escape') {
+                              e.preventDefault()
+                              setEditingItem(null)
+                            } else if (e.key === 'Enter' && e.ctrlKey) {
+                              e.preventDefault()
+                              saveEditItem()
+                            }
+                          }}
+                        />
+                        <div className="item-edit-actions">
+                          <span className="item-edit-hint">Ctrl+Enter 保存 · Esc 取消</span>
+                          <button className="mini-btn" onClick={saveEditItem} disabled={!editingItem.text.trim()} title="保存">✓</button>
+                          <button className="mini-btn" onClick={() => setEditingItem(null)} title="取消">✕</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="item-preview">{item.preview}</div>
+                    )}
                     <div className="item-meta">
                       <span className="item-time">
                         {item.favorite && '⭐ '}
                         {formatTime(item.timestamp)}
                       </span>
                       <div className="item-actions">
+                        {item.favorite && (
+                          <button
+                            className="mini-btn"
+                            onClick={e => startEditItem(item.id, item.text, e)}
+                            title="编辑内容"
+                          >
+                            ✏️
+                          </button>
+                        )}
                         <button
                           className={`mini-btn ${inlineTrans?.id === item.id ? 'active' : ''}`}
                           onClick={e => {

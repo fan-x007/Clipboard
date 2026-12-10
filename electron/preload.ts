@@ -26,6 +26,9 @@ export interface AppSettings {
   toggleShortcut: string
   maxHistory: number
   maxFiles: number
+  recordFiles: boolean
+  proxyEnabled: boolean
+  proxyUrl: string
   filesDir: string
   inlineTranslateLimit?: number
 }
@@ -81,6 +84,8 @@ export const clipboardApi = {
   toggleFavorite: (id: string): Promise<boolean> => ipcRenderer.invoke('toggle-favorite', id),
   setFavoriteFolder: (id: string, folderId: string | undefined): Promise<boolean> =>
     ipcRenderer.invoke('set-favorite-folder', id, folderId),
+  updateItemText: (id: string, text: string): Promise<boolean> =>
+    ipcRenderer.invoke('update-item-text', id, text),
   listFavoriteFolders: (): Promise<FavoriteFolder[]> => ipcRenderer.invoke('favorite-folder:list'),
   createFavoriteFolder: (name: string, emoji?: string): Promise<FavoriteFolder | null> =>
     ipcRenderer.invoke('favorite-folder:create', name, emoji),
@@ -101,6 +106,9 @@ export const clipboardApi = {
   setToggleShortcut: (shortcut: string): Promise<boolean> => ipcRenderer.invoke('set-toggle-shortcut', shortcut),
   setMaxHistory: (max: number): Promise<boolean> => ipcRenderer.invoke('set-max-history', max),
   setMaxFiles: (max: number): Promise<boolean> => ipcRenderer.invoke('set-max-files', max),
+  setRecordFiles: (enabled: boolean): Promise<boolean> => ipcRenderer.invoke('set-record-files', enabled),
+  setProxy: (enabled: boolean, url: string): Promise<{ success: boolean; message?: string }> =>
+    ipcRenderer.invoke('set-proxy', enabled, url),
   selectFilesDirectory: (): Promise<string | null> => ipcRenderer.invoke('select-files-directory'),
   setFilesDirectory: (dir: string): Promise<boolean> => ipcRenderer.invoke('set-files-directory', dir),
   getFilesDirectory: (): Promise<string> => ipcRenderer.invoke('get-files-directory'),

@@ -1,6 +1,6 @@
 {
   "name": "clipboard-vibe",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "A modern clipboard history manager built with Electron + React",
   "main": "dist-electron/main.js",
   "author": "aloneaandalone",
@@ -52,7 +52,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "Clipboard-Vibe-${version}-setup.${ext}"
@@ -62,12 +64,15 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Clipboard Vibe"
+      "shortcutName": "Clipboard Vibe",
+      "include": "build/installer.nsh"
     }
   },
   "dependencies": {
+    "https-proxy-agent": "^5.0.1",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "socks-proxy-agent": "^6.2.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.3",

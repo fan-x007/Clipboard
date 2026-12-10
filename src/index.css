@@ -254,6 +254,46 @@ html, body {
   overflow: hidden;
 }
 
+.item-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item-edit-textarea {
+  width: 100%;
+  min-height: 80px;
+  max-height: 220px;
+  resize: vertical;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  font-family: inherit;
+  outline: none;
+  user-select: text;
+}
+
+.item-edit-textarea:focus {
+  border-color: var(--accent);
+}
+
+.item-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.item-edit-hint {
+  margin-right: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .item-meta {
   display: flex;
   align-items: center;
@@ -296,6 +336,11 @@ html, body {
 .mini-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-primary);
+}
+
+.mini-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .mini-btn.favorite.active {
@@ -1029,6 +1074,20 @@ select.input {
   color: rgba(255, 255, 255, 0.4);
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   padding-top: 10px;
+}
+
+.proxy-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.proxy-edit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }
 
 /* Translator (favorites corner) */

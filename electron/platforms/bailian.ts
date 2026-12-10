@@ -1,6 +1,7 @@
 import * as https from 'https'
 import * as crypto from 'crypto'
 import { BalanceData } from '../tokenStore'
+import { getProxyAgent } from '../proxy'
 
 const PLATFORM_ID = 'bailian'
 const PLATFORM_NAME = '阿里云百炼'
@@ -81,6 +82,7 @@ const adapter = {
         path: fullPath,
         method: 'GET',
         timeout: 10000,
+        agent: getProxyAgent(),
       }
 
       const req = https.request(options, (res) => {

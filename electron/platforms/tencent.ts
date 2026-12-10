@@ -1,6 +1,7 @@
 import * as https from 'https'
 import * as crypto from 'crypto'
 import { BalanceData } from '../tokenStore'
+import { getProxyAgent } from '../proxy'
 
 const PLATFORM_ID = 'tencent'
 const PLATFORM_NAME = '腾讯云混元'
@@ -100,6 +101,7 @@ const adapter = {
           Authorization: authorization,
         },
         timeout: 15000,
+        agent: getProxyAgent(),
       }
 
       const req = https.request(options, (res) => {

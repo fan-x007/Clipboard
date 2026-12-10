@@ -27,6 +27,9 @@ export interface AppSettings {
   toggleShortcut: string
   maxHistory: number
   maxFiles: number
+  recordFiles?: boolean
+  proxyEnabled: boolean
+  proxyUrl: string
   filesDir: string
   inlineTranslateLimit?: number
 }
@@ -145,6 +148,7 @@ declare global {
       clearFavorites: () => Promise<boolean>
       toggleFavorite: (id: string) => Promise<boolean>
       setFavoriteFolder: (id: string, folderId: string | undefined) => Promise<boolean>
+      updateItemText: (id: string, text: string) => Promise<boolean>
       listFavoriteFolders: () => Promise<FavoriteFolder[]>
       createFavoriteFolder: (name: string, emoji?: string) => Promise<FavoriteFolder | null>
       renameFavoriteFolder: (id: string, name: string) => Promise<boolean>
@@ -158,6 +162,8 @@ declare global {
       setToggleShortcut: (shortcut: string) => Promise<boolean>
       setMaxHistory: (max: number) => Promise<boolean>
       setMaxFiles: (max: number) => Promise<boolean>
+      setRecordFiles: (enabled: boolean) => Promise<boolean>
+      setProxy: (enabled: boolean, url: string) => Promise<{ success: boolean; message?: string }>
       selectFilesDirectory: () => Promise<string | null>
       setFilesDirectory: (dir: string) => Promise<boolean>
       getFilesDirectory: () => Promise<string>

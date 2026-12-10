@@ -12,6 +12,8 @@ import { typingManager } from './typingManager'
 import { imeHook } from './imeHook'
 import { acceleratorManager } from './accelerator'
 import { translateText, explainText, testConnection } from './translator'
+import { configureProxy } from './proxy'
+import { applySystemProxy, restoreSystemProxy } from './systemProxy'
 import type { TranslateProfile } from './store'
 
 let mainWindow: BrowserWindow | null = null
@@ -310,29 +312,14 @@ function startClipboardWatcher() {
         }
       }
 
-      // Check for files
-      const files = getClipboardFiles()
-      if (files.length > 0) {
-        const filesKey = files.sort().join('|')
-        const lastKey = lastFilePaths.sort().join('|')
-        if (filesKey !== lastKey) {
-          lastFilePaths = [...files]
-          let added = false
-          for (const filePath of files) {
-            const result = store?.addFile(filePath)
-            if (result) added = true
-          }
-          if (added) {
-            mainWindow?.webContents.send('history-updated', store?.getAll() || [])
-          }
-        } else {
-          // Same clipboard content - ensure files are at the top of history
-          const allItems = store?.getAll() || []
-          const firstHistoryFile = allItems.find(i => i.type === 'file' && i.inHistory)
-          const firstFilePath = files[0]
-          const isAtTop = firstHistoryFile &&
-            (firstHistoryFile.text === firstFilePath || firstHistoryFile.storedPath === firstFilePath)
-          if (!isAtTop) {
+      // Check for files (can be disabled in settings)
+      if (settingsStore?.getRecordFiles() !== false) {
+        const files = getClipboardFiles()
+        if (files.length > 0) {
+          const filesKey = files.sort().join('|')
+          const lastKey = lastFilePaths.sort().join('|')
+          if (filesKey !== lastKey) {
+            lastFilePaths = [...files]
             let added = false
             for (const filePath of files) {
               const result = store?.addFile(filePath)
@@ -340,6 +327,23 @@ function startClipboardWatcher() {
             }
             if (added) {
               mainWindow?.webContents.send('history-updated', store?.getAll() || [])
+            }
+          } else {
+            // Same clipboard content - ensure files are at the top of history
+            const allItems = store?.getAll() || []
+            const firstHistoryFile = allItems.find(i => i.type === 'file' && i.inHistory)
+            const firstFilePath = files[0]
+            const isAtTop = firstHistoryFile &&
+              (firstHistoryFile.text === firstFilePath || firstHistoryFile.storedPath === firstFilePath)
+            if (!isAtTop) {
+              let added = false
+              for (const filePath of files) {
+                const result = store?.addFile(filePath)
+                if (result) added = true
+              }
+              if (added) {
+                mainWindow?.webContents.send('history-updated', store?.getAll() || [])
+              }
             }
           }
         }
@@ -436,6 +440,12 @@ function registerIpcHandlers() {
     return true
   })
 
+  ipcMain.handle('update-item-text', (_event, id: string, text: string) => {
+    const ok = store?.updateText(id, text) || false
+    if (ok) mainWindow?.webContents.send('history-updated', store?.getAll() || [])
+    return ok
+  })
+
   ipcMain.handle('favorite-folder:list', () => settingsStore?.getFavoriteFolders() || [])
 
   ipcMain.handle('favorite-folder:create', (_event, name: string, emoji?: string) => {
@@ -473,7 +483,7 @@ function registerIpcHandlers() {
 
   // Settings handlers
   ipcMain.handle('get-settings', () => {
-    return settingsStore?.get() || { toggleShortcut: 'CommandOrControl+Shift+V', maxHistory: 200, maxFiles: 100 }
+    return settingsStore?.get() || { toggleShortcut: 'CommandOrControl+Shift+V', maxHistory: 200, maxFiles: 100, recordFiles: true }
   })
 
   ipcMain.handle('set-toggle-shortcut', (_event, shortcut: string) => {
@@ -494,6 +504,25 @@ function registerIpcHandlers() {
     store?.setMaxFileItems(clamped)
     mainWindow?.webContents.send('history-updated', store?.getAll() || [])
     return true
+  })
+
+  ipcMain.handle('set-record-files', (_event, enabled: boolean) => {
+    return settingsStore?.setRecordFiles(enabled) ?? false
+  })
+
+  ipcMain.handle('set-proxy', (_event, enabled: boolean, url: string) => {
+    if (enabled) {
+      const result = applySystemProxy(url)
+      if (!result.success) return result
+      settingsStore?.setProxy(true, url)
+      configureProxy(true, url)
+      return result
+    }
+
+    restoreSystemProxy()
+    settingsStore?.setProxy(false, url)
+    configureProxy(false, url)
+    return { success: true, message: '系统代理已关闭，已恢复原设置' }
   })
 
   ipcMain.handle('select-files-directory', async () => {
@@ -1067,6 +1096,17 @@ function updateToggleShortcut(newShortcut: string): boolean {
 
 app.whenReady().then(async () => {
   settingsStore = new SettingsStore()
+  // Apply saved proxy settings before any token balance request
+  configureProxy(settingsStore.getProxyEnabled(), settingsStore.getProxyUrl())
+  if (settingsStore.getProxyEnabled() && settingsStore.getProxyUrl()) {
+    const result = applySystemProxy(settingsStore.getProxyUrl())
+    if (!result.success) {
+      console.error('Failed to apply system proxy:', result.message)
+    }
+  } else {
+    // 上次异常退出可能遗留系统代理，恢复原设置
+    restoreSystemProxy()
+  }
   const maxHistory = settingsStore.getMaxHistory()
   const maxFiles = settingsStore.getMaxFiles()
   const customFilesDir = settingsStore.getFilesDir()
@@ -1124,6 +1164,10 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  // 退出时恢复系统代理，避免应用关闭后整机断网
+  if (settingsStore?.getProxyEnabled()) {
+    restoreSystemProxy()
+  }
   globalShortcut.unregisterAll()
   imeHook.stop()
 })

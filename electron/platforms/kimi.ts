@@ -1,4 +1,5 @@
 import * as https from 'https'
+import { getProxyAgent } from '../proxy'
 import { BalanceData } from '../tokenStore'
 
 const PLATFORM_ID = 'kimi'
@@ -28,6 +29,7 @@ const adapter = {
           'Authorization': `Bearer ${apiKey}`,
         },
         timeout: 10000,
+        agent: getProxyAgent(),
       }
 
       const req = https.request(options, (res) => {

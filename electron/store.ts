@@ -355,6 +355,16 @@ export class ClipboardStore {
     }
   }
 
+  updateText(id: string, text: string): boolean {
+    const item = this.items.find(i => i.id === id)
+    if (!item || item.type !== 'text') return false
+    if (!text.trim()) return false
+    item.text = text
+    item.preview = text.length > 200 ? text.substring(0, 200) + '...' : text
+    this.save()
+    return true
+  }
+
   setMaxTextItems(max: number) {
     this.maxTextItems = Math.max(10, Math.min(1000, Math.floor(max)))
     this.trimItems()
@@ -444,6 +454,9 @@ export interface AppSettings {
   toggleShortcut: string
   maxHistory: number
   maxFiles: number
+  recordFiles: boolean // whether to capture copied files into history
+  proxyEnabled: boolean // use proxy for token balance requests
+  proxyUrl: string // e.g. http://127.0.0.1:7890 or socks5://127.0.0.1:7891
   filesDir: string
   tokenRefreshInterval: number // in minutes, 0 = off
   tokenAlertRules: TokenAlertRule[] // rapid consumption alert rules
@@ -475,6 +488,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   toggleShortcut: 'CommandOrControl+Shift+V',
   maxHistory: 200,
   maxFiles: 100,
+  recordFiles: true,
+  proxyEnabled: false,
+  proxyUrl: '',
   filesDir: '',
   tokenRefreshInterval: 0, // 0 = off
   tokenAlertRules: [],
@@ -565,6 +581,31 @@ export class SettingsStore {
 
   getMaxFiles(): number {
     return this.settings.maxFiles
+  }
+
+  getRecordFiles(): boolean {
+    return this.settings.recordFiles !== false
+  }
+
+  setRecordFiles(enabled: boolean): boolean {
+    this.settings.recordFiles = !!enabled
+    this.save()
+    return true
+  }
+
+  getProxyEnabled(): boolean {
+    return !!this.settings.proxyEnabled
+  }
+
+  getProxyUrl(): string {
+    return this.settings.proxyUrl || ''
+  }
+
+  setProxy(enabled: boolean, url: string): boolean {
+    this.settings.proxyEnabled = !!enabled
+    this.settings.proxyUrl = url || ''
+    this.save()
+    return true
   }
 
   setMaxFiles(max: number): boolean {
