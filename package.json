@@ -18,6 +18,7 @@
   "build": {
     "appId": "com.clipboardvibe.app",
     "productName": "Clipboard Vibe",
+    "publish": null,
     "directories": {
       "output": "release"
     },
@@ -57,7 +58,8 @@
           ]
         }
       ],
-      "artifactName": "Clipboard-Vibe-${version}-setup.${ext}"
+      "artifactName": "Clipboard-Vibe-${version}-setup.${ext}",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
