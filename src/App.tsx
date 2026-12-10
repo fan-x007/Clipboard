@@ -2193,8 +2193,14 @@ function App() {
                               <span className="token-detail-label">充值余额</span>
                               <span className="token-detail-value">¥{d?.toppedUpBalance.toFixed(2)}</span>
                             </div>
+                            {d?.couponBalance !== undefined && (
+                              <div className="token-detail-item">
+                                <span className="token-detail-label">卡券余额</span>
+                                <span className="token-detail-value">¥{d?.couponBalance.toFixed(2)}</span>
+                              </div>
+                            )}
                             <div className="token-detail-item">
-                              <span className="token-detail-label">赠金余额</span>
+                              <span className="token-detail-label">{d?.couponBalance !== undefined ? '信用额度' : '赠金余额'}</span>
                               <span className="token-detail-value">¥{d?.grantedBalance.toFixed(2)}</span>
                             </div>
                           </div>

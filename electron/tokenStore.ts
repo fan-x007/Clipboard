@@ -10,6 +10,7 @@ export interface BalanceData {
   totalBalance: number
   grantedBalance: number
   toppedUpBalance: number
+  couponBalance?: number
   isTokenQuota?: boolean
   remainingRequests?: number
   remainingTokens?: number
